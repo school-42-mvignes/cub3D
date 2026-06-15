@@ -6,7 +6,14 @@
 /*   By: mvignes <mvignes@student.42.fr>            +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/06/15 14:59:40 by mvignes           #+#    #+#             */
-/*   Updated: 2026/06/15 14:59:41 by mvignes          ###   ########.fr       */
+/*   Updated: 2026/06/15 15:23:21 by mvignes          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
+// // Keypress Linux
+// // UP = W ; LEFT = A ; RIGHT = D ; DOWN = S
+# define ESC 65307
+# define UP 119
+# define LEFT 97
+# define RIGHT 100
+# define DOWN 115
