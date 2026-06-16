@@ -14,7 +14,6 @@
 # define MLX_WIN_H
 
 /* ------------------- create_img.c ------------------------ */
-int		create_img(t_game *game);
-int		draw_pixel(t_game *game, int x, int y, unsigned int color);
+int		create_initial_img(t_game *game);
 
 #endif
