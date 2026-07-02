@@ -12,7 +12,7 @@
 
 #include "cube.h"
 
-int	create_initial_img(t_game *game)
+int	init_img(t_game *game)
 {
 	if (!game || !game->mlx || !game->win)
 		return (ERROR);
@@ -23,8 +23,5 @@ int	create_initial_img(t_game *game)
 			&game->img.bits_per_pixel, &game->img.size_line, &game->img.endian);
 	if (!game->img.img_addr)
 		return (ERROR);
-	if (draw_mini_map(game) == ERROR)
-		return (ERROR);
-	mlx_put_image_to_window(game->mlx, game->win, game->img.img_ptr, 0, 0);
 	return (OK);
 }
