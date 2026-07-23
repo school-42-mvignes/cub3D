@@ -34,6 +34,11 @@ void	mouse_moove(t_game *game);
 /* ------------------- key_utils.c ------------------------------- */
 void	key_moove(t_game *game);
 
+/* ------------------- view_key_press.c ------------------------------- */
+bool	view_key_press(t_game *game, t_bool_key *b);
+int		init_img_key_press(t_game *game, t_bool_key *b);
+int		init_img_key_release(t_game *game, t_bool_key *b);
+
 /* ------------------- Gameplay.c -------------------------- */
 int		is_moove_ok(t_game *game, int key_choice);
 int		game_loop(t_game *game);

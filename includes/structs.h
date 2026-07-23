@@ -181,6 +181,9 @@ typedef struct s_bool_key
 	bool	shift;
 	bool	mouse;
 	bool	door;
+	bool	view_key_press;
+	t_img	key_press[11];
+	t_img	key_release[11];
 }	t_bool_key;
 
 typedef struct s_game

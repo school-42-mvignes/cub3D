@@ -62,6 +62,10 @@ static int	init_anim(t_game *game)
 		return (ERROR);
 	if (init_munch(game) == ERROR)
 		return (ERROR);
+	if (init_img_key_press(game, &game->bool_key) == ERROR)
+		return (ERROR);
+	if (init_img_key_release(game, &game->bool_key) == ERROR)
+		return (ERROR);
 	return (OK);
 }
 

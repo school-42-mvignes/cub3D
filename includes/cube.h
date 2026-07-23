@@ -106,6 +106,30 @@ typedef int	(*t_mlx_func)();
 # define GOOD_NORTH "./textures/texture_gall/munch/wall_anim_0.xpm"
 # define GOOD_SOUTH "./textures/texture_gall/wall_mona/wall_mona_0.xpm"
 
+# define W_PRESS "./textures/key/xpm/key_w_press.xpm"
+# define A_PRESS "./textures/key/xpm/key_a_press.xpm"
+# define S_PRESS "./textures/key/xpm/key_s_press.xpm"
+# define D_PRESS "./textures/key/xpm/key_d_press.xpm"
+# define ARROW_LEFT_PRESS "./textures/key/xpm/key_left_press.xpm"
+# define ARROW_RIGHT_PRESS "./textures/key/xpm/key_right_press.xpm"
+# define O_PRESS "./textures/key/xpm/key_e_press.xpm"
+# define P_PRESS "./textures/key/xpm/key_p_press.xpm"
+# define SHIFT_PRESS "./textures/key/xpm/key_shift_press.xpm"
+# define CTRL_PRESS "./textures/key/xpm/key_ctrl_press.xpm"
+# define ALT_PRESS "./textures/key/xpm/key_alt_press.xpm"
+
+# define W_RELEASE "./textures/key/xpm/key_w_release.xpm"
+# define A_RELEASE "./textures/key/xpm/key_a_release.xpm"
+# define S_RELEASE "./textures/key/xpm/key_s_release.xpm"
+# define D_RELEASE "./textures/key/xpm/key_d_release.xpm"
+# define ARROW_LEFT_RELEASE "./textures/key/xpm/key_left_release.xpm"
+# define ARROW_RIGHT_RELEASE "./textures/key/xpm/key_right_release.xpm"
+# define O_RELEASE "./textures/key/xpm/key_e_release.xpm"
+# define P_RELEASE "./textures/key/xpm/key_p_release.xpm"
+# define SHIFT_RELEASE "./textures/key/xpm/key_shift_release.xpm"
+# define CTRL_RELEASE "./textures/key/xpm/key_ctrl_release.xpm"
+# define ALT_RELEASE "./textures/key/xpm/key_alt_release.xpm"
+
 // ECHAP
 # define ESC 65307
 // UP -> W 
@@ -134,5 +158,7 @@ typedef int	(*t_mlx_func)();
 # define SHIFT XK_Shift_L
 // CTRL
 # define MOUSE XK_Control_L
+// ALT
+# define VIEW_KEY_PRESS XK_Alt_L
 
 #endif
