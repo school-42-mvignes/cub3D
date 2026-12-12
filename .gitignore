@@ -1,0 +1,5 @@
+demo/
+.DS_Store
+obj/
+cub3D
+libs/minilibx-linux/

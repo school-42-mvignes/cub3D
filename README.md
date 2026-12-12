@@ -1,654 +1,215 @@
-*This project was created as part of the 42 curriculum by [lyaberge] and [mvignes].*
+*This project has been created as part of the 42 curriculum by lyaberge and mvignes.*
 
 # cub3D
 
-## Description
-
-`cub3D` is a 42 school project, the goal of the project is to create a pseudo-3D game rendering from a 2D map using the **raycasting** technique.
-The player can move inside a map, rotate the camera, interact with the environment, and see the world rendered from a first-person perspective.
+Un moteur de rendu en fausse 3D écrit en C avec la MiniLibX, sur le principe du raycasting : on se déplace à la première personne dans un labyrinthe décrit par un fichier texte.
+Projet réalisé à deux à l'École 42 Paris, avec Lyseron Abergel (`lyaberge`) : une galerie d'art avec portes, tableaux animés, minimap et affichage des touches pressées.
 
 <p align="center">
-	<img src="assets/cub3d.png" alt="cub3d preview" width="800">
-</p>
----
-
-## Parsing
-
-The parsing part is responsible for reading and validating the `.cub` configuration file.
-
-The file contains several types of information:
-
-### Textures
-
-Each wall direction must have a valid texture path:
-
-* `NO` for the north wall texture
-* `SO` for the south wall texture
-* `WE` for the west wall texture
-* `EA` for the east wall texture
-
-The parser checks that every required texture exists and can be loaded correctly.
-
-### Colors
-
-The floor and ceiling colors are parsed from the file:
-
-* `F` for the floor color
-* `C` for the ceiling color
-
-Each color must be written in RGB format:
-
-```txt
-F 220,100,0
-C 225,30,0
-```
-
-The parser checks that the RGB values are valid and between `0` and `255`.
-
-### Map
-
-The map is parsed as a 2D grid.
-
-Accepted characters are:
-
-* `N`, `S`, `E`, `W` for the player's initial position and orientation
-* `1` for walls
-* `0` for empty floor
-* `2` for doors
-* `M` for enemies
-* spaces for empty areas outside the playable map
-
-The parser checks that:
-
-* the map contains exactly one player
-* the map is surrounded by walls or valid empty spaces
-* every playable tile is correctly enclosed
-* invalid characters are rejected
-* the player cannot spawn outside the valid map area
-
-For every playable character except walls, we check the surrounding tiles.
-If a playable tile is next to an invalid character, a space, or an empty line in a way that opens the map, the map is considered invalid and an error is returned.
-
-Map example:
-
-```
-111111111111111
-111111000111111
-111110000011111
-1111000N0001111
-111000000000111
-110000000000011
-100001111100001
-110000111000011
-111000010000111
-111100000001111
-111110000011111
-111111000111111
-111111111111111
-```
-
----
-
-## Minimap
-
-We developed a minimap to visualize the map in 2D while playing.
-
-The minimap displays:
-
-* walls
-* floor tiles
-* the player position
-* the player direction
-* doors
-* enemies
-
-The full minimap is displayed when the window is large enough.
-If the map is too large for the screen, or if the player wants a smaller display, the tiny minimap is used instead.
-
-Minimap Preview:
-
-<p align="center">
-	<img src="assets/minimap0.png" alt="Minimap preview" width="200" height="200">
-	<img src="assets/minimap1.png" alt="Minimap preview" width="200" height="200">
-	<img src="assets/minimap2.png" alt="Minimap preview" width="200" height="200">
+	<img src="assets/demo.gif" alt="Parcours de la galerie avec le pavé de touches affiché" width="700">
 </p>
 
----
+> English version, as handed in at 42, with the detailed raycasting notes: [README.en.md](README.en.md)
 
-## Tiny Minimap
+## Sommaire
 
-The tiny minimap is a smaller minimap centered around the player.
+- [Fonctionnalités](#fonctionnalités)
+- [Installation](#installation)
+- [Utilisation](#utilisation)
+- [Touches](#touches)
+- [Démonstration](#démonstration)
+- [Le fichier .cub](#le-fichier-cub)
+- [Choix techniques](#choix-techniques)
+- [Ajout après l'évaluation : le pavé de touches](#ajout-après-lévaluation--le-pavé-de-touches)
+- [Répartition du travail](#répartition-du-travail)
+- [Défauts connus](#défauts-connus)
+- [Structure du projet](#structure-du-projet)
+- [Ressources](#ressources)
+- [Auteurs](#auteurs)
 
-It is used when:
+## Fonctionnalités
 
-* the map is too large to be fully displayed
-* the window is too small
-* the player presses the `M` key to switch minimap mode
+- Rendu en raycasting dans une fenêtre de 1400 × 800, avec une texture par face de mur (nord, sud, est, ouest), un sol et un plafond de couleur unie.
+- Déplacements dans les quatre directions et rotation de la caméra, au clavier ou à la souris, avec un sprint.
+- Collisions : le joueur est un carré, pas un point, il ne traverse ni les murs ni leurs coins.
+- Portes qui s'ouvrent et se referment, avec une animation de carte passée devant la porte.
+- Tableaux animés sur les murs de la galerie.
+- Minimap complète, ou mini-carte centrée sur le joueur quand la map est trop grande pour l'écran.
+- Pavé de touches à l'écran, qui montre en direct les touches enfoncées.
+- Lecture et validation du fichier `.cub` : 33 fichiers invalides fournis dans `maps/bad`, tous refusés avec un message d'erreur.
 
-The idea is that the player always stays visually centered in the tiny minimap, while the surrounding map moves around them.
+## Installation
 
-Only a limited number of tiles around the player are displayed.
-This number is defined by the `CASE_FROM_PLAYER` value.
+Le projet se compile sous Linux. Dépendances : `cc`, `make`, et les bibliothèques X11 de la MiniLibX.
 
-The conversion from map coordinates to screen pixels is done with logic similar to:
-
-```c
-pixel_x = player_center_x + (map_x - player.pos_x) * SIZE_SQUARE;
-pixel_y = player_center_y + (map_y - player.pos_y) * SIZE_SQUARE;
+```sh
+sudo apt-get install gcc make libx11-dev libxext-dev libbsd-dev
 ```
 
-This keeps the player centered while moving the map around them smoothly.
-
-Preview:
-<p align="center">
-	<img src="assets/tinymap0.png" alt="Tinymap preview" width="200" height="200">
-	<img src="assets/tinymap1.png" alt="Tinymap preview" width="200" height="200">
-	<img src="assets/tinymap2.png" alt="Tinymap preview" width="200" height="200">
-</p>
-
----
-
-## Player Movement
-
-The player can move using the keyboard:
-
-* `W`         -> to move forward
-* `S`         -> to move backward
-* `A`         -> to move left
-* `D`         -> to move right
-* left arrow  -> to rotate left
-* right arrow -> to rotate right
-* `M`         -> to switch minimap mode
-* `ESC`       -> to quit the game
-* `E`         -> to open the doors
-* `P`         -> to activate the wall animation
-
-The player has a position:
-
-```c
-pos_x
-pos_y
-```
-
-And a direction vector:
-
-```c
-dir_x
-dir_y
-```
-
-To move forward, the direction vector is added to the player position.
-To move backward, it is subtracted from the player position.
-To move left or right, a perpendicular direction vector is used.
-
-Using `double` values for the player position allows smoother movement than moving tile by tile.
-
----
-
-## Camera Rotation
-
-The camera direction depends on the player's starting orientation in the map:
-
-* `N` for north
-* `S` for south
-* `E` for east
-* `W` for west
-
-At the beginning of the game, the player receives an initial angle depending on this orientation.
-
-When the player presses the left or right arrow, the angle is updated and the direction vector is recalculated with:
-
-```c
-dir_x = cos(angle);
-dir_y = sin(angle);
-```
-
-The camera plane is also updated:
-
-```c
-plane_x = -dir_y * 0.66;
-plane_y = dir_x * 0.66;
-```
-
-The direction vector represents where the player is looking, while the camera plane is used for the raycasting field of view.
-
----
-
-## Collisions
-
-We added a collision system to prevent the player from walking through walls.
-
-Before updating the player position, the program first calculates the next position the player wants to reach.
-
-The player is not treated as a single point.
-Instead, the player is represented as a small square with a safety border around its center position.
-
-This means that, for each movement, we calculate the future borders of the player square:
-
-* the left side of the player
-* the right side of the player
-* the top side of the player
-* the bottom side of the player
-
-```c
-player_left = next_pos_x - BORDER_PLAYER;
-player_right = next_pos_x + BORDER_PLAYER;
-player_top = next_pos_y - BORDER_PLAYER;
-player_bottom = next_pos_y + BORDER_PLAYER;
-```
-
-Then, these borders are converted into map coordinates to know which map tiles the player square would touch.
-
-```c
-map_case_left = (int)player_left;
-map_case_right = (int)player_right;
-map_case_top = (int)player_top;
-map_case_bottom = (int)player_bottom;
-```
-
-After that, the collision system checks the map tiles around the future player square.
-
-It checks if one of the sides of the player square would enter a wall tile:
-
-* top-left corner
-* top-right corner
-* bottom-left corner
-* bottom-right corner
-
-If one of these positions corresponds to a wall character, meaning a `1` in the map, the movement is refused.
-
-```c
-if (map[map_case_top][map_case_left] == '1'
-    || map[map_case_top][map_case_right] == '1'
-    || map[map_case_bottom][map_case_left] == '1'
-    || map[map_case_bottom][map_case_right] == '1')
-{
-    return (ERROR);
-}
-```
-
-This way, the collision is not only checked with the center of the player, but with the full square around the player.
-
-It makes the movement more realistic and prevents the player from:
-
-* walking through walls
-* getting too close to a wall
-* crossing a wall corner
-* entering invalid map areas
-
-The movement is only applied if none of the future player square borders collide with a wall tile.
-
----
-
-## Raycasting
-
-### What is raycasting? Not to be confused with raytracing.
-* Raycasting simulates a 3D view from a 2D map. The principle: for each column of pixels on the screen, a ray is cast from the player's position. When this ray hits a wall, we calculate the height the wall should have on the screen (close walls are large, distant walls are small), and we display the corresponding column of the texture.
-* Whereas raytracing is a computation method that casts rays representing the behavior of light as it interacts with an object.
-
-### The main loop (raycasting.c)
-
-```
-fraction	= (PI / 3) / screen_width	← angle between each ray (60° FOV divided into width columns)
-start_x		= player.angle - PI/6		← angle of the leftmost ray
-```
-
-For each column i (from 0 to game->width - 1):
-- We call `draw_line(game, start_x + i * fraction, i)`
-- The angle of the current ray = `start_x + i * fraction`
-- The middle column has an angle exactly equal to `player.angle` (straight ahead)
-
-```
-1200-column screen:
-col 0		col 600		col 1199
-	|			|			|
-angle		angle			angle
-plane-30°	plane			plane+30°
-```
-
-The FOV (Field of View) is **60°** (PI/3).
-
-### Ray initialization (init_dda in draw_line)
-
-For each ray of angle `0`:
-
-```c
-ray->cos_p = cos(θ)					// component of the ray direction
-ray->sin_p = sin(θ)					// component of the ray direction
-ray->map_x = (int)player.pos_x		// map cell where the player is (X)
-ray->map_y = (int)player.pos_y		// map cell where the player is (Y)
-```
-
-#### The DDA (Digital Differential Analyzer) steps through the map cell by cell.
-It needs to know: "if I look in this direction, what distance does the ray have to travel to move from one vertical grid line to the next?" and the same for horizontal lines.
-
-```c
-delta_dist_x = |1 / cos_p|			// ← distance to cross one cell in X
-delta_dist_y = |1 / sin_p|			// ← distance to cross one cell in Y
-```
-
-**Why 1/cos_p ?**  
-The ray moves forward by a step of 1 in X. Moving by 1 in X, it travels a total distance of `1/cos_p` (by Pythagoras, if cos is the X component, you must divide 1 by cos to get the actual distance along the ray).
-
-### Initial direction and distances
-
-We determine the ray direction (East/West and North/Sud) and the distance to
-the first grid intersection.
-
-```c
-if (cos_p < 0)
-{
-	step_x = -1											// ray goes West
-	side_dist_x = (pos_x - map_x) * delta_dist_x		// distance to the left edge of the cell
-}
-else
-{
-	step_x = +1											// ray goes East
-	side_dist_x = (map_x + 1 - pos_x) * delta_dist_x	// distance to the right edge
-}
-```
-
-Same for Y (sin_p < 0 → North, sin_p > 0 → South)
-
-
-### DDA Loop
-
-We move forward ray by ray until we hit a wall or a closed door ('1' or '2' in the grid).
-
-At each iteration, we choose to advance in X or in Y depending on which intersection
-comes first:
-
-```c
-while (pas touché de mur) {
-	if (side_dist_x < side_dist_y) {
-		side_dist_x += delta_dist_x		// we advance by one cell in X
-		map_x += step_x
-		wall_touch = 0					// we crossed a vertical line
-	} else {
-		side_dist_y += delta_dist_y		// we advance by one cell in Y
-		map_y += step_y
-		wall_touch = 1					// we crossed a horizontal line
-	}
-	if (grid[map_y][map_x] == '1' || grid[map_y][map_x] == '2')
-		touch = true
-}
-```
-#### exemple
-
-```
-		 Y=3
-		  |
-Y=2  +----+----+----+
-	 |	|	| M  |	M = mur
-Y=1  +----+----+----+
-	 |	| J  |	|	J = joueur
-Y=0  +----+----+----+
-	 X=0  X=1  X=2  X=3
-
-Ray from the player towards NE (cos>0, sin<0):
-Step 1 : side_dist_x < side_dist_y → advance in X → map_x=2
-Step 2 : side_dist_y < side_dist_x → advance in Y → map_y=2
-Step 3 : side_dist_x < side_dist_y → advance in X → map_x=3 → WAALL !
-```
-
-At the end, map_x and map_y point to the hit wall cell, and
-wall_touch is either 0 (vertical wall / E or W face) or 1 (horizontal wall / N or S face).
-
-
-### Fisheye correction
-
-Without correction, the walls on the sides of the screen appear closer than they actually are (the "fisheye" effect, making walls look rounded). We multiply by cos(angle_diff) to correct this:
-
-```c
-angle_correctif = angle_rayon - player.plane	// angular deviation from the center
-dist_perp *= cos(angle_correctif)
-```
-
-### Select wall direction
-
-We map the wall_touch (0 or 1) into the actual hit face (1, 2, 3, or 4):
-
-```c
-if (ray->wall_touch == 0)
-{										// ray crossed a vertical line
-	if (step_x > 0)
-		ray->wall_touch = 3 (IS_EAST)		// ray was going East → West face of the wall
-	else
-		ray->wall_touch = 4 (IS_WEAST)		// ray was going West → East face of the wall
-}
-else
-{										// ray crossed a horizontal line
-	if (step_y > 0)
-		ray->wall_touch = 1 (IS_SOUTH)		// ray was going South → North face of the wall
-	else
-		ray->wall_touch = 2 (IS_NORTH)		// ray was going North → South face of the wall
-}
-```
-
-### Drawing the wall
-
-The further the wall is, the smaller it appears on the screen:
-
-```c
-line_height	= screen_height / dist_perp						// height in pixels of the wall
-start_y		= (screen_height / 2) - (line_height / 2)		// top pixel of the wall
-end			= (screen_height / 2) + (line_height / 2)		// bottom pixel of the wall
-```
-
-And we must recalculate the wall distance, the raw distance
-from the actual impact Y (or X) position:
-
-```c
-// For an East/West wall (vertical face):
-dist_brute = (map_x - pos_x + (1 - step_x) / 2.0) / cos_p
-wall_x = pos_y + dist_brute * sin_p							// Y coordinate of the impact
-
-// For a North/South wall (horizontal face):
-dist_brute = (map_y - pos_y + (1 - step_y) / 2.0) / sin_p
-wall_x = pos_x + dist_brute * cos_p							// X coordinate of the impact
-```
-
-### Pixel-by-pixel drawing
-
-For each pixel y of column i:
-
-```c
-// Ceiling
-if (y < start_y)
-	put_pixel(game, i, y, color_ceiling)
-
-// Wall
-else if (y >= start_y && y <= end)
-{
-	pos_tex_y = (int)pos_tex & (tex_height - 1)
-	pos_tex += step
-	color = get_pixel_from_texture(tex, pos_tex_x, pos_tex_y)
-	put_pixel(game, i, y, color)
-}
-
-// Floor
-else
-	put_pixel(game, i, y, color_floor)
-```
-
----
-
-## Game Loop
-
-The game loop is handled with:
-
-```c
-mlx_loop_hook(...)
-```
-
-This allows the display to be updated continuously.
-
-At each frame, the program:
-
-1. checks which keys are currently pressed
-2. updates the player position if movement is possible
-3. updates the camera angle if needed
-4. clears the previous image
-5. redraws the scene
-6. redraws the minimap or tiny minimap
-7. displays the new image in the window
-
-This allows smooth movement while a key is being held down.
-
----
-
-## Animations
-
-## Animations
-
-All animations were created using pixel art.
-Each sprite was drawn by hand with **Piskel**, then exported as several separate frames.
-
-The animation system works frame by frame.
-Each animated element stores:
-
-* the current frame index
-* the total number of frames
-* a frame delay
-* a loop counter
-
-At each game loop iteration, the animation counter is increased.
-When the counter reaches the defined frame delay, the current frame changes to the next one.
-
-Each frame is then drawn on screen according to the current `frame_id`.
-The game loop continuously updates the animation, so the sprite appears animated while the game is running.
-
-This system is used to animate pixel sprites inside the game, such as enemies, doors opening or decorative elements.
-
-## Pixel Art:
-
-- Open door animation:
-
-<p align="center">
-	<img src="assets/paper_1.png" alt="Tinymap preview" width="100" height="100">
-	<img src="assets/paper_2.png" alt="Tinymap preview" width="100" height="100">
-	<img src="assets/paper_3.png" alt="Tinymap preview" width="100" height="100">
-	<img src="assets/paper_4.png" alt="Tinymap preview" width="100" height="100">
-	<img src="assets/paper_5.png" alt="Tinymap preview" width="100" height="100">
-	<img src="assets/paper_6.png" alt="Tinymap preview" width="100" height="100">
-	<img src="assets/paper_7.png" alt="Tinymap preview" width="100" height="100">
-</p>
-
-- Wall painting :
-
-<p align="center">
-	<img src="assets/mona_0.png" alt="mona" width="100" height="100">
-	<img src="assets/mona_1.png" alt="mona" width="100" height="100">
-	<img src="assets/mona_2.png" alt="mona" width="100" height="100">
-	<img src="assets/mona_3.png" alt="mona" width="100" height="100">
-	<img src="assets/mona_4.png" alt="mona" width="100" height="100">
-	<img src="assets/mona_5.png" alt="mona" width="100" height="100">
-	<img src="assets/mona_6.png" alt="mona" width="100" height="100">
-	<img src="assets/mona_7.png" alt="mona" width="100" height="100">
-</p>
-
-<p align="center">
-	<img src="assets/sprite_0.png" alt="munch" width="100" height="100">
-	<img src="assets/sprite_1.png" alt="munch" width="100" height="100">
-	<img src="assets/sprite_2.png" alt="munch" width="100" height="100">
-	<img src="assets/sprite_3.png" alt="munch" width="100" height="100">
-	<img src="assets/sprite_4.png" alt="munch" width="100" height="100">
-	<img src="assets/sprite_5.png" alt="munch" width="100" height="100">
-	<img src="assets/sprite_6.png" alt="munch" width="100" height="100">
-	<img src="assets/sprite_7.png" alt="munch" width="100" height="100">
-</p>
-
-- Hands:
-
-<p align="center">
-	<img src="assets/palette_0.png" alt="pallette" width="100" height="100">
-	<img src="assets/palette_1.png" alt="pallette" width="100" height="100">
-	<img src="assets/palette_2.png" alt="pallette" width="100" height="100">
-	<img src="assets/palette_3.png" alt="pallette" width="100" height="100">
-	<img src="assets/brush_0.png" alt="brush" width="100" height="100">
-	<img src="assets/brush_1.png" alt="brush" width="100" height="100">
-	<img src="assets/brush_2.png" alt="brush" width="100" height="100">
-	<img src="assets/brush_3.png" alt="brush" width="100" height="100">
-</p>
-
-## Instructions
-
-To create the executable:
-
-```bash
+La MiniLibX n'est pas versionnée dans le dépôt, il faut la cloner à l'endroit où le Makefile la cherche :
+
+```sh
+git clone https://github.com/school-42-mvignes/cub3D.git
+cd cub3D
+git clone https://github.com/42Paris/minilibx-linux.git libs/minilibx-linux
 make
 ```
 
-To run the game:
+`make` compile la libft, la MiniLibX, puis le binaire `cub3D` avec `-Wall -Wextra -Werror`. Les autres cibles sont `clean`, `fclean` et `re`.
 
-```bash
-./cub3D maps/good/map.cub
+## Utilisation
+
+```sh
+./cub3D maps/good/complete_map.cub
 ```
 
-To clean object files:
+Le programme prend un seul argument : un fichier `.cub`. Quelques maps de `maps/good` :
 
-```bash
-make clean
+| Map | Ce qu'elle montre |
+|---|---|
+| `complete_map.cub` | la galerie complète : labyrinthe, portes, tableaux animés |
+| `matrix.cub` | d'autres textures de murs |
+| `big_map.cub` | une map de 97 lignes, trop haute pour la minimap complète : c'est la mini-carte centrée qui s'affiche |
+| `subject_map.cub` | la map d'exemple du sujet |
+
+En cas d'erreur (mauvais nombre d'arguments, mauvaise extension, texture introuvable, couleur hors de 0 à 255, map ouverte, zéro ou plusieurs joueurs), le programme écrit un message et sort avec le code 1.
+
+## Touches
+
+| Touche | Action |
+|---|---|
+| `W` `A` `S` `D` | avancer, aller à gauche, reculer, aller à droite |
+| `←` `→` | tourner la caméra |
+| `Shift` gauche (maintenu) | sprint : vitesse × 1,5 |
+| `O` | ouvrir ou refermer la porte en face du joueur |
+| `P` | lancer l'animation des tableaux (seulement avec les textures nord et sud de la galerie) |
+| `M` | passer de la minimap complète à la mini-carte centrée, et inversement |
+| `Ctrl` gauche | activer ou couper la visée à la souris (le pointeur est alors masqué et recentré) |
+| `Alt` gauche | afficher ou cacher le pavé de touches |
+| `Échap` ou la croix de la fenêtre | quitter |
+
+## Démonstration
+
+Le GIF en haut de page est une seule prise sur `complete_map.cub`, pavé de touches affiché :
+
+1. quelques pas sans rien à l'écran, puis `Alt` affiche le pavé ;
+2. `W` jusqu'à la porte, et un quart de tour dans le couloir aux tableaux ;
+3. `P` : les tableaux du mur de gauche s'animent pendant qu'on avance et qu'on regarde de chaque côté ;
+4. retour en marche arrière, face à la porte, `O` : la main présente la carte et la porte s'ouvre ;
+5. on traverse en changeant de minimap avec `M` sans s'arrêter, puis un sprint avec `Shift` ;
+6. `Alt` cache le pavé.
+
+À chaque étape, la touche enfoncée s'assombrit sur le pavé en haut à droite.
+
+## Le fichier .cub
+
+```
+NO ./textures/texture_gall/munch/wall_anim_0.xpm
+SO ./textures/texture_gall/wall_mona/wall_mona_0.xpm
+WE ./textures/texture_gall/wall_multiple_tab.xpm
+EA ./textures/texture_gall/wall_multiple_tab2.xpm
+
+C 206,205,203
+F 176,145,95
+
+1111111
+1000001
+1020N01
+1111111
 ```
 
-To remove object files and the executable:
+- `NO`, `SO`, `WE`, `EA` : une texture `.xpm` par face de mur.
+- `F` et `C` : couleur du sol et du plafond, en RGB de 0 à 255.
+- La map vient en dernier : `1` mur, `0` sol, `2` porte, `N` `S` `E` `W` position et orientation de départ du joueur (un seul joueur).
+- La map doit être fermée : toute case où l'on peut marcher doit être entourée de cases valides, et rien ne doit suivre la map dans le fichier.
 
-```bash
-make fclean
+## Choix techniques
+
+**Le raycasting par DDA.** Pour chaque colonne de l'écran, un rayon part du joueur. L'algorithme DDA le fait avancer de ligne de grille en ligne de grille, sans tester de points intermédiaires, jusqu'à toucher un mur ou une porte fermée. La distance donne la hauteur de la colonne à dessiner : `hauteur = hauteur_écran / distance`. Le champ de vision est de 60°. Ma première version du raycasting a été entièrement refaite en DDA le 21 juin.
+
+**La correction du fisheye.** La distance brute fait paraître les murs bombés sur les côtés de l'écran. Elle est multipliée par le cosinus de l'écart entre le rayon et la direction du regard.
+
+**Plusieurs touches à la fois.** Les événements clavier ne font que mettre des booléens à vrai ou à faux ; c'est la boucle de jeu qui lit ces booléens à chaque image. On peut donc avancer en diagonale et tourner en même temps.
+
+**Un seul tampon d'image.** Les murs, la minimap, les mains et le pavé de touches sont tous écrits pixel par pixel dans la même image, envoyée une seule fois à la fenêtre par image affichée.
+
+Le détail des calculs (pas du DDA, choix de la face touchée, coordonnée dans la texture) est dans la partie *Raycasting* du [README anglais](README.en.md#raycasting), que j'ai écrite pour le rendu.
+
+## Ajout après l'évaluation : le pavé de touches
+
+Le projet a été rendu le 11 juillet 2026. J'ai continué ensuite, seul, pour ajouter un affichage des touches : `Alt` fait apparaître en haut à droite un pavé avec les flèches, `W` `A` `S` `D`, la touche de porte, `Alt`, `P`, `Shift` et `Ctrl`. Chaque touche a deux images, relâchée et enfoncée.
+
+- Le code est dans `src/mlx_win/gameplay/view_key_press.c`, les images dans `textures/key/xpm`.
+- Tant que le pavé est affiché, chaque appui et chaque relâchement redessine l'écran, pour que l'état des touches soit toujours juste même quand le joueur ne bouge pas.
+- Ce travail avait été fait sur Mac dans une branche à part ; je l'ai reporté ensuite sur la version évaluée (commit du 23 juillet 2026), puis j'ai ajouté la libération des 22 images à la sortie, qui manquait.
+
+Vérifié avec valgrind après l'ajout : 0 octet encore alloué à la sortie, 0 erreur, aucun descripteur de fichier resté ouvert.
+
+## Répartition du travail
+
+Nous étions deux, avec une branche chacun et des fusions régulières par pull request. On a beaucoup repris le code l'un de l'autre, donc la répartition qui suit donne les grandes lignes, pas une frontière nette.
+
+**Ma part :**
+
+- l'extraction des informations du fichier `.cub` (textures, couleurs, map) et une partie des vérifications ;
+- le raycasting : DDA, correction du fisheye, textures sur les murs ;
+- la gestion des touches simultanées et la vitesse calée sur le temps ;
+- l'intégration des portes dans le rendu ;
+- la chasse aux fuites mémoire et aux descripteurs ouverts, la mise à la norme finale, les commentaires de fonctions ;
+- le pavé de touches, après l'évaluation.
+
+**La part de Lyseron :**
+
+- la validation de la map (map fermée, joueur unique) ;
+- l'ouverture de la fenêtre et les premiers affichages ;
+- la minimap et la mini-carte centrée, avec les rayons dessinés dessus ;
+- les collisions avec le carré du joueur ;
+- les animations (mains, carte, tableaux), la visée à la souris et l'univers graphique de la galerie ;
+- le rangement du projet en dossiers.
+
+## Défauts connus
+
+- **Le pavé affiche `E`, la porte s'ouvre avec `O`.** Les images du pavé ont été dessinées sur Mac, où la touche de porte était `E`. Sous Linux le code attend `O`, et c'est donc la case `e` qui s'assombrit quand on appuie sur `O`. Le README anglais d'origine indique lui aussi `E`. À corriger en choisissant une seule touche pour les deux systèmes et en refaisant l'image.
+- **Le projet ne se compile plus sur macOS.** Le Makefile garde une branche `Darwin` qui pointe vers `libs/mlx_macos`, mais ce dossier et les codes de touches Mac ont été retirés pour le rendu. Il faudrait soit remettre les deux, soit retirer la branche du Makefile.
+- **`view_key_press.c` n'est pas à la norme 42.** Le fichier a été écrit après l'évaluation : 22 lignes dépassent 80 colonnes, et les positions des touches sont des nombres écrits en dur. Un tableau de positions parcouru par une boucle remplacerait les deux longues fonctions.
+- **Les positions du pavé sont en pixels fixes.** Elles sont calculées depuis le bord droit de la fenêtre avec des décalages constants : le pavé ne s'adapte pas à une autre taille de fenêtre.
+- **La vitesse dépend du nombre d'images par seconde.** `update_time` devait caler le déplacement sur le temps écoulé, mais `get_time` renvoie des millisecondes et le résultat est comparé à 0,05 : le plafond s'applique presque toujours, et le joueur avance donc de 0,05 case par image. Mesuré dans mon conteneur de test : environ 100 images par seconde, soit 5 cases par seconde. La rotation est elle aussi comptée par image (0,02 radian). Il faudrait convertir le temps en secondes avant de le multiplier par la vitesse, et faire de même pour la rotation.
+- **Certains messages d'erreur sortent en double**, par exemple `Error: Wrong map` deux fois pour une map ouverte : chaque niveau d'appel écrit son message. Un seul point d'écriture, au retour dans le `main`, suffirait.
+- **L'animation des tableaux dépend des textures.** `P` n'a d'effet que si les textures nord et sud sont celles de la galerie ; avec d'autres textures la touche ne fait rien, sans message.
+
+## Structure du projet
+
+```
+cub3D/
+├── Makefile
+├── includes/            en-têtes (structures, constantes, prototypes)
+├── libs/libft/          ma libft
+├── maps/good/           16 maps valides
+├── maps/bad/            33 fichiers invalides pour tester le parsing
+├── src/
+│   ├── main.c
+│   ├── parsing/checks/  validation du fichier et de la map
+│   ├── parsing/init/    extraction des textures, couleurs, map, joueur
+│   ├── mlx_win/raycasting/   DDA, dessin des colonnes, textures, portes
+│   ├── mlx_win/gameplay/     touches, déplacements, collisions, pavé de touches
+│   ├── mlx_win/mini_map/     minimap et mini-carte centrée
+│   ├── mlx_win/animation/    mains, carte, tableaux
+│   └── clean_exit/      libération des images et sortie
+├── textures/            textures des murs, animations, touches
+└── assets/              images des README
 ```
 
-To recompile the project:
+## Ressources
 
-```bash
-make re
-```
+- MiniLibX : [documentation](https://harm-smits.github.io/42docs/libs/minilibx), [dessin de pixels](https://aurelienbrabant.fr/blog/pixel-drawing-with-the-minilibx)
+- Raycasting : [Lode's Computer Graphics Tutorial](https://lodev.org/cgtutor/raycasting.html), [tutoriel de Permadi](https://permadi.com/1996/05/ray-casting-tutorial-table-of-contents/), [article d'Ismail Assil](https://ismailassil.medium.com/ray-casting-c-8bfae2c2fc13)
+- Collisions : [tutoriel de Jonathan Whiting](https://jonathanwhiting.com/tutorial/collision/), [Zeste de Savoir](https://zestedesavoir.com/tutoriels/2835/theorie-des-collisions/collisions-en-2d/formes-simples/)
 
----
+La liste complète est dans le [README anglais](README.en.md#resources).
 
-## Resources
+Usage de l'IA pendant le projet : résolution de problèmes de clés SSH GitHub, explication de notions (raycasting, minimap, collisions, animations), correction de l'orthographe et de la mise en page du README.
 
-MiniLibX documentation and tutorial:
+## Auteurs
 
-* https://harm-smits.github.io/42docs/libs/minilibx
-
-Pixel drawing with MiniLibX:
-
-* https://aurelienbrabant.fr/blog/pixel-drawing-with-the-minilibx
-
-For the ray in 3D
-* [medium ismailassil](https://ismailassil.medium.com/ray-casting-c-8bfae2c2fc13)
-* [doc 1](https://lodev.org/cgtutor/raycasting.html)
-* [doc 2](https://ibon-ira-cub3d.mintlify.app/)
-* [doc 3](https://permadi.com/1996/05/ray-casting-tutorial-table-of-contents/)
-
-Collision logic:
-
-* https://jonathanwhiting.com/tutorial/collision/
-https://zestedesavoir.com/tutoriels/2835/theorie-des-collisions/collisions-en-2d/formes-simples/
-
-MiniLibX color documentation:
-
-* https://harm-smits.github.io/42docs/libs/minilibx/colors.html
-
-Sprite animation reference:
-
-* https://www.youtube.com/watch?v=DFfsYWuupcI
-
-Mouse Mouvement:
-
-* https://discourse.libsdl.org/t/first-person-camera-mouse-movement-sdl2-opengl/23936
-* https://www.youtube.com/watch?v=LA__RqBExiU
-
----
-
-## AI Usage
-
-AI was used during the project to:
-
-* help solve GitHub SSH key issues
-* explain technical concepts related to raycasting, minimap rendering, collisions, and animations
-* improve understanding of implementation techniques
-* correct spelling mistakes in the README
-* improve the README structure and layout
-
-Thank you.
+- Matthieu Vignes (`mvignes`), étudiant à l'École 42 Paris.
+- Lyseron Abergel (`lyaberge`), étudiante à l'École 42 Paris.
