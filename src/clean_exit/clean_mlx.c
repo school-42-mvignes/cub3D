@@ -30,6 +30,25 @@ int	exit_game(t_game *game, int exit_status)
 	exit(exit_status);
 }
 
+/// @brief Free the images of the key display
+/// @param game 
+static void	free_key_img(t_game *game)
+{
+	t_bool_key	*b;
+	int			i;
+
+	b = &game->bool_key;
+	i = 0;
+	while (i < 11)
+	{
+		if (b->key_press[i].img_ptr && game->mlx)
+			mlx_destroy_image(game->mlx, b->key_press[i].img_ptr);
+		if (b->key_release[i].img_ptr && game->mlx)
+			mlx_destroy_image(game->mlx, b->key_release[i].img_ptr);
+		i++;
+	}
+}
+
 /// @brief Free all mlx image
 /// @param game 
 void	free_all_img(t_game *game)
@@ -54,4 +73,5 @@ void	free_all_img(t_game *game)
 	free_anim(&game->phone, game);
 	free_anim(&game->munch, game);
 	free_anim(&game->mona, game);
+	free_key_img(game);
 }
